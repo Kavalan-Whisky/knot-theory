@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>紐結理論工作室 Knot Theory Studio</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC",sans-serif;background:#0d1220;color:#e8ecf6;line-height:1.6}
+  header{padding:20px 16px 4px;max-width:980px;margin:auto}
+  h1{font-size:1.55rem;margin:0}
+  .sub{color:#9fb0d0;margin:4px 0 0;font-size:.95rem}
+  main{max-width:980px;margin:auto;padding:12px 16px 24px;display:grid;gap:16px}
+  .card{background:#161e33;border:1px solid #26325a;border-radius:14px;padding:16px}
+  .card h2{margin:0 0 10px;font-size:1.12rem}
+  .card h3{margin:14px 0 6px;font-size:1rem}
+  canvas{display:block;width:100%;height:auto;background:#0a0f1e;border-radius:10px;touch-action:none}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  button{background:#22305a;color:#e8ecf6;border:1px solid #3a4c8a;border-radius:999px;padding:7px 14px;font-size:.92rem;cursor:pointer}
+  button.active{background:#f0b429;color:#1a1405;border-color:#f0b429;font-weight:700}
+  button:active{transform:scale(.97)}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{padding:7px 6px;border-bottom:1px solid #26325a;text-align:left;vertical-align:top}
+  th{color:#9fb0d0;font-weight:600}
+  tbody tr{cursor:pointer}
+  tbody tr.sel{background:#22305a}
+  .badge{display:inline-block;font-size:.72rem;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+  .calc{background:#14532d;color:#bbf7d0}
+  .ref{background:#4a3510;color:#fde68a}
+  .grid2{display:grid;gap:16px}
+  @media(min-width:760px){.grid2{grid-template-columns:1.35fr 1fr}}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.95rem}
+  .kv dt{color:#9fb0d0}
+  .kv dd{margin:0}
+  .note{color:#9fb0d0;font-size:.88rem}
+  .yes{color:#4ade80;font-weight:700}
+  .no{color:#f87171;font-weight:700}
+  footer{max-width:980px;margin:auto;padding:0 16px 28px;color:#7d8db3;font-size:.85rem}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;margin-top:8px}
+  .sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🪢 紐結理論工作室</h1>
+  <p class="sub">Knot Theory Studio — 拖曳旋轉三維紐結、看不變量、試三色著色。標「計算」者由本頁程式即時算出（辮子圖資料 / 環面結公式）；標「參考」者為已知文獻值，誠實標示，不假裝算出。</p>
+</header>
+<main>
+  <section class="card">
+    <h2>紐結藝廊</h2>
+    <div class="btns" id="knotBtns"></div>
+    <div class="grid2">
+      <div>
+        <canvas id="view3d" width="720" height="560" aria-label="三維紐結投影"></canvas>
+        <div class="btns">
+          <button id="spinBtn">▶ 自動旋轉</button>
+          <button id="resetViewBtn">重設視角</button>
+        </div>
+        <p class="note">參數曲線投影到畫布；繪製時依深度排序、近處的股線以背景色粗描邊「挖出」間隙，呈現上／下交叉（over/under）。拖曳即可旋轉。</p>
+      </div>
+      <div>
+        <h3 id="detailName" style="margin-top:0"></h3>
+        <p id="detailDesc" class="note"></p>
+        <dl class="kv" id="detailKv"></dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>不變量總表</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr>
+        <th>紐結</th><th>交叉數<span class="badge ref">參考</span></th>
+        <th>扭轉數 writhe<span class="badge calc">計算</span></th>
+        <th>三色可著色<span class="badge calc">計算</span></th>
+        <th>行列式 det</th><th>Alexander 多項式 Δ(t)</th>
+      </tr></thead>
+      <tbody id="invBody"></tbody>
+    </table>
+    </div>
+    <p class="note">扭轉數與三色可著色性由下方編碼的辮子閉合圖（braid closure diagram）即時計算：writhe ＝ 所有交叉符號之和；三色著色以窮舉搜尋驗證。交叉數為最小交叉數（文獻值）；本頁所用辮子圖的交叉數恰好都等於最小值。Alexander 多項式：環面結以公式 Δ<sub>T(p,q)</sub>(t) ＝ (t<sup>pq</sup>−1)(t−1) ⁄ ((t<sup>p</sup>−1)(t<sup>q</sup>−1)) · t<sup>−(p−1)(q−1)/2</sup> 即時做多項式除法算出；八字結為參考值；Hopf 環節為雙分量環節，此處不列單變量 Δ，改列連結數。</p>
+  </section>
+
+  <section class="card">
+    <h2>辮子圖與三色著色</h2>
+    <div class="grid2">
+      <div>
+        <canvas id="braidCanvas" width="560" height="620" aria-label="辮子閉合圖"></canvas>
+        <div class="legend" id="arcLegend"></div>
+      </div>
+      <div>
+        <p>每個紐結在此編碼為辮子（braid）的閉合：例如右手三葉結 ＝ σ₁³ 的閉合、八字結 ＝ (σ₁σ₂⁻¹)² 的閉合、T(3,4) ＝ (σ₁σ₂)⁴ 的閉合。右側弧線把辮子上下端接回，圖中顏色即「弧」（arc：兩次下穿之間的股線段）。</p>
+        <p><strong>三色著色規則：</strong>每條弧塗紅／藍／綠之一，每個交叉處三條弧必須「全同色」或「三色全不同」，且不能整圖單色。程式以窮舉 3<sup>弧數</sup> 種塗法搜尋。</p>
+        <p id="triResult"></p>
+        <p class="note">三色可著色性是紐結不變量（Reidemeister 移動不改變它），且等價於行列式被 3 整除——可對照上表驗證（det ＝ 3、3 的三葉結與 T(3,4) 可著色；det ＝ 5 的八字結與 T(2,5) 不行）。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Reidemeister 移動</h2>
+    <canvas id="reidCanvas" width="900" height="330" aria-label="Reidemeister 三型移動示意圖"></canvas>
+    <p><strong>一型（扭轉）：</strong>股線扭出／解開一個扭結，交叉數 ±1，writhe 隨之 ±1——所以 writhe 不是紐結不變量，只是圖的不變量。</p>
+    <p><strong>二型（滑過）：</strong>一股線滑過另一股，增減一對符號相反的交叉。</p>
+    <p><strong>三型（跨越）：</strong>一股線滑過一個交叉，交叉數不變。</p>
+    <p class="note">Reidemeister 定理：兩個紐結圖代表同一紐結，若且唯若能以平面同痕與這三型移動互相變換。示意圖為手繪示意，非精確幾何。</p>
+  </section>
+</main>
+<footer>
+  <p>免責聲明：本頁為教育用途的互動示意。左右手（鏡像）標示依「正交叉」慣例：正辮子閉合稱為右手型；不同文獻的符號慣例可能互換左右標籤。標「參考」的不變量為已知文獻值，未在本頁重新證明；標「計算」者由頁面程式依編碼圖資料即時算出。</p>
+</footer>
+
+<script>
+'use strict';
+/* ---------- 多項式工具（係數陣列，低次到高次） ---------- */
+function polyDiv(num, den){
+  const q = new Array(Math.max(0, num.length - den.length + 1)).fill(0);
+  const r = num.slice();
+  for (let k = num.length - den.length; k >= 0; k--){
+    const c = r[k + den.length - 1] / den[den.length - 1];
+    q[k] = c;
+    for (let j = 0; j < den.length; j++) r[k + j] -= c * den[j];
+  }
+  return q;
+}
+const SUP = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sup(n){ return String(n).split('').map(ch => SUP[ch]).join(''); }
+function fmtPoly(terms){ // terms: [{e,c}] 依 e 降冪
+  const ts = terms.filter(t => t.c !== 0);
+  if (!ts.length) return '0';
+  return ts.map((t, i) => {
+    const a = Math.abs(t.c);
+    let body;
+    if (t.e === 0) body = String(a);
+    else body = (a === 1 ? '' : a) + 't' + (t.e === 1 ? '' : sup(t.e));
+    if (i === 0) return (t.c < 0 ? '−' : '') + body;
+    return (t.c < 0 ? ' − ' : ' + ') + body;
+  }).join('');
+}
+/* 環面結 Alexander：((t^pq−1)(t−1))/((t^p−1)(t^q−1)) 再乘 t^{−(p−1)(q−1)/2} */
+function alexanderTorus(p, q){
+  const num = new Array(p * q + 2).fill(0);
+  num[p * q + 1] += 1; num[p * q] -= 1; num[1] -= 1; num[0] += 1;
+  const den = new Array(p + q + 1).fill(0);
+  den[p + q] += 1; den[p] -= 1; den[q] -= 1; den[0] += 1;
+  const coeffs = polyDiv(num, den);
+  const shift = -(p - 1) * (q - 1) / 2;
+  const terms = coeffs.map((c, i) => ({e: i + shift, c})).filter(t => t.c !== 0)
+                      .sort((a, b) => b.e - a.e);
+  return {coeffs, shift, terms, text: fmtPoly(terms)};
+}
+/* 環面結 Jones（右手型＝正辮子）：V(t) 為左手型公式 t^{(p−1)(q−1)/2}(1−t^{p+1}−t^{q+1}+t^{p+q})/(1−t²) 的鏡像 t→1/t。
+   已以三葉結與五葉結的已知值驗證（見測試）。 */
+function jonesTorus(p, q){
+  const num = new Array(p + q + 1).fill(0);
+  num[0] += 1; num[p + 1] -= 1; num[q + 1] -= 1; num[p + q] += 1;
+  const coeffs = polyDiv(num, [1, 0, -1]);
+  const shift = (p - 1) * (q - 1) / 2;
+  const terms = coeffs.map((c, i) => ({e: -(i + shift), c})).filter(t => t.c !== 0)
+                      .sort((a, b) => b.e - a.e);
+  return {terms, text: fmtPoly(terms)};
+}
+function determinantFromAlexander(alex){
+  let s = 0;
+  alex.terms.forEach(t => { s += t.c * Math.pow(-1, t.e); });
+  return Math.abs(Math.round(s));
+}
+
+/* ---------- 辮子閉合圖：由辮子字建構弧與交叉 ----------
+   word 元素為帶號整數：絕對值 i 表示 σ_i（第 i、i+1 股交叉，1-based），
+   正號＝正交叉（左股在上），負號＝負交叉（右股在上）。
+   節點 (level, slot)，level 0..m，level m 與 level 0 以閉合弧等同。
+   弧 = 圖中以「直行段＋上交叉段＋閉合」連通的連通分量；下穿處弧中斷。 */
+function braidDiagram(n, word){
+  const m = word.length;
+  const levels = Math.max(m, 1);
+  const id = (level, slot) => (m === 0 ? slot : (level % m) * n + slot);
+  const parent = [];
+  for (let i = 0; i < levels * n; i++) parent[i] = i;
+  const find = x => { while (parent[x] !== x){ parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+  const rawCrossings = [];
+  // strandAt[level][slot] = 佔據該位置的股線起始 slot（追蹤分量）
+  const strandAt = [Array.from({length: n}, (_, j) => j)];
+  for (let k = 0; k < m; k++){
+    const w = word[k], i = Math.abs(w) - 1, s = Math.sign(w);
+    let overTop, overBottom, underTop, underBottom;
+    if (s > 0){ overTop = [k, i]; overBottom = [k + 1, i + 1]; underTop = [k, i + 1]; underBottom = [k + 1, i]; }
+    else      { overTop = [k, i + 1]; overBottom = [k + 1, i]; underTop = [k, i]; underBottom = [k + 1, i + 1]; }
+    union(id(overTop[0], overTop[1]), id(overBottom[0], overBottom[1]));
+    for (let j = 0; j < n; j++)
+      if (j !== i && j !== i + 1) union(id(k, j), id(k + 1, j));
+    rawCrossings.push({sign: s, slot: i, overTop, overBottom, underTop, underBottom});
+    const next = strandAt[k].slice();
+    const tmp = next[i]; next[i] = next[i + 1]; next[i + 1] = tmp;
+    strandAt.push(next);
+  }
+  // 弧編號
+  const arcIndex = new Map();
+  const arcOf = node => {
+    const r = find(node);
+    if (!arcIndex.has(r)) arcIndex.set(r, arcIndex.size);
+    return arcIndex.get(r);
+  };
+  // 先掃所有節點確保弧編號完整
+  for (let lv = 0; lv < levels; lv++) for (let j = 0; j < n; j++) arcOf(id(lv, j));
+  const crossings = rawCrossings.map(c => ({
+    sign: c.sign, slot: c.slot,
+    over: arcOf(id(c.overTop[0], c.overTop[1])),
+    under: [arcOf(id(c.underTop[0], c.underTop[1])), arcOf(id(c.underBottom[0], c.underBottom[1]))],
+    overTop: c.overTop, overBottom: c.overBottom, underTop: c.underTop, underBottom: c.underBottom
+  }));
+  // 分量：起始 slot s 的股線結束於 bottom 的哪個 slot；閉合接回同號 top slot
+  const endSlot = new Array(n);
+  strandAt[m].forEach((s, slot) => { endSlot[s] = slot; });
+  const compOfStrand = new Array(n).fill(-1);
+  let components = 0;
+  for (let s = 0; s < n; s++){
+    if (compOfStrand[s] >= 0) continue;
+    let cur = s;
+    while (compOfStrand[cur] < 0){ compOfStrand[cur] = components; cur = endSlot[cur]; }
+    components++;
+  }
+  // 每條弧所屬分量
+  const arcComponent = new Array(arcIndex.size).fill(-1);
+  for (let lv = 0; lv < levels; lv++) for (let j = 0; j < n; j++){
+    const a = arcOf(id(lv, j));
+    if (arcComponent[a] < 0) arcComponent[a] = compOfStrand[strandAt[lv][j]];
+  }
+  const writhe = crossings.reduce((s, c) => s + c.sign, 0);
+  let linkingNumber = null;
+  if (components === 2){
+    let sum = 0;
+    crossings.forEach(c => {
+      if (arcComponent[c.over] !== arcComponent[c.under[0]]) sum += c.sign;
+    });
+    linkingNumber = sum / 2;
+  }
+  return {n, word: word.slice(), crossings, arcCount: arcIndex.size,
+          components, writhe, linkingNumber, arcComponent,
+          arcOfNode: (level, slot) => arcOf(id(level, slot))};
+}
+/* 三色著色窮舉搜尋：回傳非單色著色陣列或 null */
+function findTricoloring(diagram){
+  const A = diagram.arcCount, total = Math.pow(3, A);
+  for (let code = 0; code < total; code++){
+    const col = [];
+    let x = code;
+    for (let i = 0; i < A; i++){ col.push(x % 3); x = Math.floor(x / 3); }
+    if (col.every(c => c === col[0])) continue; // 單色不算
+    let ok = true;
+    for (const c of diagram.crossings){
+      const a = col[c.over], b = col[c.under[0]], d = col[c.under[1]];
+      const allSame = (a === b && b === d);
+      const allDiff = (a !== b && b !== d && a !== d);
+      if (!allSame && !allDiff){ ok = false; break; }
+    }
+    if (ok) return col;
+  }
+  return null;
+}
+function isTricolorable(diagram){ return findTricoloring(diagram) !== null; }
+
+/* ---------- 紐結資料 ---------- */
+function torusPoint(p, q, t, mirror){
+  const r = 2 + Math.cos(q * t);
+  return [r * Math.cos(p * t), r * Math.sin(p * t), (mirror ? -1 : 1) * Math.sin(q * t)];
+}
+const KNOTS = [
+  {id:'unknot', name:'平凡結', en:'Unknot', braid:{n:1, word:[]},
+   crossingNumber:0, genus:0, detRef:1, alexanderRef:'1', jonesRef:'1',
+   desc:'最簡單的「結」——其實就是一個圓圈，沒有打結。所有不變量都是平凡值，是比較的基準。',
+   curve:t => [2 * Math.cos(t), 2 * Math.sin(t), 0]},
+  {id:'trefoil-r', name:'右手三葉結', en:'Right-handed trefoil (3₁)', braid:{n:2, word:[1,1,1]},
+   torus:[2,3], mirror:false, crossingNumber:3,
+   desc:'最簡單的真紐結，環面結 T(2,3)，正辮子 σ₁³ 的閉合。三色可著色，證明它不是平凡結。',
+   curve:t => torusPoint(2, 3, t, false)},
+  {id:'trefoil-l', name:'左手三葉結', en:'Left-handed trefoil (mirror)', braid:{n:2, word:[-1,-1,-1]},
+   torus:[2,3], mirror:true, crossingNumber:3,
+   desc:'右手三葉結的鏡像。Alexander 多項式與右手型相同（分不出鏡像），但 Jones 多項式與 writhe 符號不同——左右手三葉結互不等價。',
+   curve:t => torusPoint(2, 3, t, true)},
+  {id:'fig8', name:'八字結', en:'Figure-eight knot (4₁)', braid:{n:3, word:[1,-2,1,-2]},
+   crossingNumber:4, genus:1, detRef:5,
+   alexanderRef:'−t + 3 − t⁻¹', jonesRef:'t² − t + 1 − t⁻¹ + t⁻²',
+   desc:'唯一的 4 交叉結，(σ₁σ₂⁻¹)² 的閉合。它是雙曲結（補空間有雙曲幾何），且與自己的鏡像等價（amphichiral）。writhe 為 0、不可三色著色。',
+   curve:t => { const r = 2 + Math.cos(2 * t);
+                return [r * Math.cos(3 * t), r * Math.sin(3 * t), Math.sin(4 * t)]; }},
+  {id:'hopf', name:'Hopf 環節', en:'Hopf link', braid:{n:2, word:[1,1]},
+   crossingNumber:2, detRef:2, alexanderRef:null, jonesRef:null, genus:null,
+   desc:'兩個互相扣住的圓環，σ₁² 的閉合。連結數 lk = +1（由圖中跨分量交叉符號算出）：剪開任一環，另一環就自由了。',
+   components:[t => [Math.cos(t) - 0.5, Math.sin(t), 0],
+               t => [0.5 + Math.cos(t), 0, Math.sin(t)]]},
+  {id:'t25', name:'五葉結 T(2,5)', en:'Cinquefoil / Solomon’s seal knot (5₁)', braid:{n:2, word:[1,1,1,1,1]},
+   torus:[2,5], mirror:false, crossingNumber:5,
+   desc:'環面結 T(2,5)，σ₁⁵ 的閉合。行列式 5 不被 3 整除，所以不可三色著色——三色測試分不出它與平凡結，需要更強的不變量。',
+   curve:t => torusPoint(2, 5, t, false)},
+  {id:'t34', name:'環面結 T(3,4)', en:'Torus knot T(3,4) (8₁₉)', braid:{n:3, word:[1,2,1,2,1,2,1,2]},
+   torus:[3,4], mirror:false, crossingNumber:8,
+   desc:'(σ₁σ₂)⁴ 的閉合，8 個交叉全為正。行列式恰為 3，所以三色可著色（窮舉搜尋會找到塗法）。',
+   curve:t => torusPoint(3, 4, t, false)}
+];
+KNOTS.forEach(k => {
+  k.diagram = braidDiagram(k.braid.n, k.braid.word);
+  k.coloring = findTricoloring(k.diagram);
+  if (k.torus){
+    k.alexander = alexanderTorus(k.torus[0], k.torus[1]);
+    k.jones = jonesTorus(k.torus[0], k.torus[1]);
+    if (k.mirror){ // 鏡像 Jones：t → 1/t
+      const terms = k.jones.terms.map(t => ({e: -t.e, c: t.c})).sort((a, b) => b.e - a.e);
+      k.jones = {terms, text: fmtPoly(terms)};
+    }
+    k.det = determinantFromAlexander(k.alexander);
+    k.genus = (k.torus[0] - 1) * (k.torus[1] - 1) / 2;
+  } else {
+    k.det = k.detRef;
+  }
+});
+function knotById(id){ return KNOTS.find(k => k.id === id); }
+function knotPoint(id, t, comp){
+  const k = knotById(id);
+  if (k.components) return k.components[comp || 0](t);
+  return k.curve(t);
+}
+
+/* ---------- 狀態與繪圖 ---------- */
+const state = {selected:'trefoil-r', rotX:-0.55, rotY:0.6, spinning:false};
+const $ = id => document.getElementById(id);
+function ctx2d(id){ const c = $(id); if (!c) return null;
+  try { return c.getContext('2d'); } catch(e){ return null; } }
+
+function draw3D(){
+  const ctx = ctx2d('view3d'); if (!ctx) return;
+  const W = 720, H = 560, k = knotById(state.selected);
+  ctx.fillStyle = '#0a0f1e'; ctx.fillRect(0, 0, W, H);
+  const comps = k.components ? [0, 1] : [0];
+  const N = 480, segs = [];
+  const cosY = Math.cos(state.rotY), sinY = Math.sin(state.rotY);
+  const cosX = Math.cos(state.rotX), sinX = Math.sin(state.rotX);
+  comps.forEach(ci => {
+    let pts = [];
+    for (let i = 0; i <= N; i++){
+      const t = i / N * Math.PI * 2;
+      let [x, y, z] = knotPoint(k.id, t, ci);
+      // 繞 Y 軸再繞 X 軸旋轉
+      let x1 = x * cosY + z * sinY, z1 = -x * sinY + z * cosY;
+      let y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
+      pts.push([W / 2 + x1 * 105, H / 2 - y2 * 105, z2, t]);
+    }
+    for (let i = 0; i < N; i++)
+      segs.push({a: pts[i], b: pts[i + 1], depth: (pts[i][2] + pts[i + 1][2]) / 2, comp: ci});
+  });
+  segs.sort((p, q) => p.depth - q.depth); // 遠先畫
+  ctx.lineCap = 'round';
+  const baseHue = [38, 195];
+  segs.forEach(s => {
+    // 背景色粗描邊：在較遠的股線上挖出交叉間隙
+    ctx.strokeStyle = '#0a0f1e'; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.stroke();
+    const hue = baseHue[s.comp] + 26 * Math.sin(s.a[3] * 2);
+    const light = 46 + 16 * Math.max(-1, Math.min(1, s.depth / 2.2));
+    ctx.strokeStyle = 'hsl(' + hue + ',85%,' + light + '%)'; ctx.lineWidth = 7.5;
+    ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.stroke();
+  });
+}
+
+const ARC_COLORS = ['#f87171', '#60a5fa', '#4ade80'];
+const ARC_NAMES = ['紅', '藍', '綠'];
+function drawBraid(){
+  const ctx = ctx2d('braidCanvas'); if (!ctx) return;
+  const W = 560, H = 620, k = knotById(state.selected), d = k.diagram;
+  ctx.fillStyle = '#0a0f1e'; ctx.fillRect(0, 0, W, H);
+  const n = d.n, m = Math.max(d.word.length, 1);
+  const x0 = 90, dx = n > 1 ? 110 : 0, y0 = 60, dy = Math.min(95, 430 / m);
+  const X = slot => x0 + slot * dx, Y = level => y0 + level * dy;
+  const colorOfArc = a => k.coloring ? ARC_COLORS[k.coloring[a]] : '#94a3b8';
+  const seg = (p, q, color, w) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w || 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+  };
+  // 閉合弧（右側繞回）
+  for (let j = 0; j < n; j++){
+    const bulge = X(n - 1) + 70 + j * 42;
+    ctx.strokeStyle = colorOfArc(d.arcOfNode(0, j)); ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(X(j), Y(m));
+    ctx.bezierCurveTo(bulge, Y(m), bulge, Y(0), X(j), Y(0));
+    ctx.stroke();
+  }
+  // 直行段
+  d.crossings.forEach((c, lvl) => {
+    for (let j = 0; j < n; j++){
+      if (j === c.slot || j === c.slot + 1) continue;
+      seg([X(j), Y(lvl)], [X(j), Y(lvl + 1)], colorOfArc(d.arcOfNode(lvl, j)));
+    }
+  });
+  if (d.word.length === 0){ // 平凡結：單股直線 + 閉合
+    seg([X(0), Y(0)], [X(0), Y(1)], colorOfArc(0));
+  }
+  // 下穿段（兩半，中間留間隙）
+  d.crossings.forEach(c => {
+    const p = [X(c.underTop[1]), Y(c.underTop[0])];
+    const q = [X(c.underBottom[1]), Y(c.underBottom[0])];
+    const lerp = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+    seg(p, lerp(0.36), colorOfArc(c.under[0]));
+    seg(lerp(0.64), q, colorOfArc(c.under[1]));
+  });
+  // 上交叉段（完整斜線，蓋住下穿間隙）
+  d.crossings.forEach(c => {
+    const p = [X(c.overTop[1]), Y(c.overTop[0])];
+    const q = [X(c.overBottom[1]), Y(c.overBottom[0])];
+    seg(p, q, '#0a0f1e', 13);
+    seg(p, q, colorOfArc(c.over), 6);
+    // 交叉符號標籤
+    ctx.fillStyle = '#e8ecf6'; ctx.font = 'bold 17px system-ui';
+    ctx.fillText(c.sign > 0 ? '+' : '−', (p[0] + q[0]) / 2 + 14, (p[1] + q[1]) / 2 + 6);
+  });
+  ctx.fillStyle = '#9fb0d0'; ctx.font = '15px system-ui';
+  ctx.fillText('辮子字：' + (d.word.length ? d.word.map(w =>
+    (w < 0 ? 'σ' + sup(Math.abs(w)) + '⁻¹' : 'σ' + sup(w))).join(' ') : '（空）'), 24, H - 22);
+}
+
+/* Reidemeister 示意圖 */
+function drawReidemeister(){
+  const ctx = ctx2d('reidCanvas'); if (!ctx) return;
+  const W = 900, H = 330;
+  ctx.fillStyle = '#0a0f1e'; ctx.fillRect(0, 0, W, H);
+  const strand = (pts, color) => {
+    ctx.strokeStyle = '#0a0f1e'; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 5.5;
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  };
+  const line = (x1, y1, x2, y2, n) => Array.from({length: (n || 20) + 1}, (_, i) =>
+    [x1 + (x2 - x1) * i / (n || 20), y1 + (y2 - y1) * i / (n || 20)]);
+  const arc = (cx, cy, r, a1, a2, n) => Array.from({length: (n || 40) + 1}, (_, i) => {
+    const a = a1 + (a2 - a1) * i / (n || 40);
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+  const arrow = (x, y) => { ctx.fillStyle = '#f0b429'; ctx.font = 'bold 26px system-ui';
+    ctx.fillText('⇌', x, y); };
+  const label = (x, txt) => { ctx.fillStyle = '#e8ecf6'; ctx.font = 'bold 19px system-ui';
+    ctx.fillText(txt, x, 36); };
+  const C1 = '#f0b429', C2 = '#38bdf8', C3 = '#4ade80';
+  label(30, '一型 扭轉'); label(330, '二型 滑過'); label(640, '三型 跨越');
+  // 一型
+  strand(line(30, 200, 130, 200), C1);
+  arrow(138, 208);
+  strand(line(185, 200, 228, 200), C1);
+  strand(arc(262, 166, 34, Math.PI * 0.5, Math.PI * 2.5), C1);
+  strand(line(262, 200, 310, 200), C1);
+  // 二型
+  strand(line(370, 90, 370, 290), C2);
+  strand(line(415, 90, 415, 290), C1);
+  arrow(432, 208);
+  strand(line(520, 90, 520, 290), C2);
+  const bulge2 = [];
+  for (let i = 0; i <= 60; i++){ const s = i / 60;
+    bulge2.push([575 - 85 * Math.sin(Math.PI * s), 90 + 200 * s]); }
+  strand(bulge2, C1);
+  // 三型：直股（下）、斜股（中）、橫股（上）滑過交叉
+  const diag = line(690, 90, 800, 290);
+  strand(line(745, 90, 745, 290), C2);       // 直股
+  strand(diag, C3);                           // 斜股蓋直股
+  strand(line(650, 140, 845, 140), C1);       // 橫股在交叉點上方
+  arrow(852, 208);
+  // 右側小圖：橫股滑到交叉點下方（示意以虛線標原位置）
+  ctx.setLineDash([5, 6]); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(650, 140); ctx.lineTo(845, 140); ctx.stroke();
+  ctx.setLineDash([]);
+  strand(line(650, 245, 845, 245), C1);       // 橫股新位置（仍在最上層）
+  ctx.fillStyle = '#9fb0d0'; ctx.font = '15px system-ui';
+  ctx.fillText('橫股由交叉上方滑到下方', 640, 318);
+}
+
+function renderDetail(){
+  const k = knotById(state.selected), d = k.diagram;
+  $('detailName').textContent = k.name + ' · ' + k.en;
+  $('detailDesc').textContent = k.desc;
+  const tri = k.coloring
+    ? '<span class="yes">可三色著色</span>'
+    : '<span class="no">不可三色著色</span>';
+  const rows = [
+    ['分量數<span class="badge calc">計算</span>', d.components + (d.components === 1 ? '（紐結）' : '（環節）')],
+    ['圖中交叉數<span class="badge calc">計算</span>', d.crossings.length],
+    ['最小交叉數<span class="badge ref">參考</span>', k.crossingNumber],
+    ['扭轉數 writhe<span class="badge calc">計算</span>', (d.writhe > 0 ? '+' : '') + d.writhe],
+    ['弧數<span class="badge calc">計算</span>', d.arcCount],
+    ['三色可著色<span class="badge calc">計算</span>', tri],
+    ['行列式 det' + (k.torus ? '<span class="badge calc">計算</span>' : '<span class="badge ref">參考</span>'), k.det],
+    ['虧格 genus' + (k.torus ? '<span class="badge calc">計算</span>' : '<span class="badge ref">參考</span>'),
+      k.genus === null ? '—' : k.genus],
+    ['Alexander Δ(t)' + (k.torus ? '<span class="badge calc">計算</span>' : '<span class="badge ref">參考</span>'),
+      k.torus ? k.alexander.text : (k.alexanderRef || '—（環節，見連結數）')],
+    ['Jones V(t)' + (k.torus ? '<span class="badge calc">計算</span>' : '<span class="badge ref">參考</span>'),
+      k.torus ? k.jones.text : (k.jonesRef || '—')]
+  ];
+  if (d.linkingNumber !== null)
+    rows.push(['連結數 lk<span class="badge calc">計算</span>', (d.linkingNumber > 0 ? '+' : '') + d.linkingNumber]);
+  $('detailKv').innerHTML = rows.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('');
+  $('triResult').innerHTML = k.coloring
+    ? '搜尋結果：<span class="yes">找到非單色三色著色</span>（左圖弧色即一組解），故「' + k.name + '」可三色著色，因此不是平凡結。'
+    : '搜尋結果：窮舉全部 3<sup>' + d.arcCount + '</sup> 種塗法，<span class="no">只有單色塗法合法</span>，故「' + k.name + '」不可三色著色。';
+  $('arcLegend').innerHTML = k.coloring
+    ? ARC_NAMES.map((nm, i) => '<span><span class="sw" style="background:' + ARC_COLORS[i] + '"></span>' + nm + '</span>').join('')
+    : '<span class="note">無非單色著色，弧以灰色顯示</span>';
+  document.querySelectorAll('#knotBtns button').forEach(b =>
+    b.classList.toggle('active', b.dataset.id === state.selected));
+  document.querySelectorAll('#invBody tr').forEach(tr =>
+    tr.classList.toggle('sel', tr.dataset.id === state.selected));
+}
+function selectKnot(id){
+  state.selected = id;
+  renderDetail(); draw3D(); drawBraid();
+}
+
+/* 初始化 UI */
+(function init(){
+  const btns = $('knotBtns');
+  KNOTS.forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k.name; b.dataset.id = k.id;
+    b.addEventListener('click', () => selectKnot(k.id));
+    btns.appendChild(b);
+  });
+  $('invBody').innerHTML = KNOTS.map(k => {
+    const d = k.diagram;
+    return '<tr data-id="' + k.id + '"><td>' + k.name + '</td><td>' + k.crossingNumber +
+      '</td><td>' + (d.writhe > 0 ? '+' : '') + d.writhe + '</td><td>' +
+      (k.coloring ? '<span class="yes">是</span>' : '<span class="no">否</span>') +
+      '</td><td>' + k.det + '</td><td>' +
+      (k.torus ? k.alexander.text : (k.alexanderRef || '—')) + '</td></tr>';
+  }).join('');
+  document.querySelectorAll('#invBody tr').forEach(tr =>
+    tr.addEventListener('click', () => selectKnot(tr.dataset.id)));
+
+  const cv = $('view3d');
+  let dragging = false, lx = 0, ly = 0;
+  cv.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY;
+    if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch(_){} });
+  cv.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    state.rotY += (e.clientX - lx) * 0.01;
+    state.rotX += (e.clientY - ly) * 0.01;
+    state.rotX = Math.max(-1.5, Math.min(1.5, state.rotX));
+    lx = e.clientX; ly = e.clientY; draw3D();
+  });
+  cv.addEventListener('pointerup', () => dragging = false);
+  cv.addEventListener('pointercancel', () => dragging = false);
+  let raf = null;
+  $('spinBtn').addEventListener('click', () => {
+    state.spinning = !state.spinning;
+    $('spinBtn').textContent = state.spinning ? '⏸ 停止旋轉' : '▶ 自動旋轉';
+    if (state.spinning){
+      const tick = () => { if (!state.spinning) return;
+        state.rotY += 0.012; draw3D(); raf = requestAnimationFrame(tick); };
+      tick();
+    } else if (raf) cancelAnimationFrame(raf);
+  });
+  $('resetViewBtn').addEventListener('click', () => {
+    state.rotX = -0.55; state.rotY = 0.6; draw3D();
+  });
+  selectKnot(state.selected);
+  drawReidemeister();
+})();
+
+window.__app = {KNOTS, knotById, knotPoint, torusPoint, braidDiagram,
+  findTricoloring, isTricolorable, alexanderTorus, jonesTorus,
+  determinantFromAlexander, fmtPoly, selectKnot, state};
+</script>
+</body>
+</html>
